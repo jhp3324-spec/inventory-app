@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>📦 재고 관리 앱</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f0f0; max-width: 420px; margin: 0 auto; min-height: 100vh; position: relative; }
+
+  /* Header */
+  .header { background: #4CAF50; color: white; padding: 16px 20px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+  .header-back { background: none; border: none; color: white; font-size: 22px; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+  .header-back:hover { background: rgba(255,255,255,0.2); }
+  .header-title { font-size: 18px; font-weight: bold; flex: 1; }
+
+  /* Screen system */
+  .screen { display: none; min-height: calc(100vh - 56px); background: #f5f5f5; }
+  .screen.active { display: block; }
+
+  /* Home */
+  .search-bar { background: white; padding: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+  .search-input { width: 100%; border: none; background: #f0f0f0; border-radius: 10px; padding: 10px 14px; font-size: 15px; outline: none; }
+  .export-row { display: flex; gap: 8px; background: white; padding: 8px 12px 12px; }
+  .export-btn { flex: 1; border: none; border-radius: 8px; padding: 10px; font-size: 14px; font-weight: bold; color: white; cursor: pointer; transition: opacity 0.2s; }
+  .export-btn:hover { opacity: 0.85; }
+  .btn-excel { background: #217346; }
+  .btn-pdf { background: #e74c3c; }
+  .item-list { padding: 8px 12px 80px; }
+  .item-card { background: white; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; display: flex; align-items: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.08); transition: transform 0.1s; }
+  .item-card:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(0,0,0,0.12); }
+  .item-left { flex: 1; }
+  .item-name { font-size: 16px; font-weight: 600; color: #222; }
+  .item-sub { font-size: 13px; color: #666; margin-top: 3px; }
+  .item-date { font-size: 11px; color: #aaa; margin-top: 4px; }
+  .item-arrow { font-size: 22px; color: #ccc; }
+  .empty-state { text-align: center; padding: 60px 20px; color: #aaa; font-size: 15px; line-height: 1.8; }
+  .fab { position: fixed; bottom: 28px; right: calc(50% - 210px + 20px); width: 58px; height: 58px; border-radius: 50%; background: #4CAF50; color: white; border: none; font-size: 30px; cursor: pointer; box-shadow: 0 4px 16px rgba(76,175,80,0.5); display: flex; align-items: center; justify-content: center; transition: transform 0.2s; z-index: 50; }
+  .fab:hover { transform: scale(1.08); }
+
+  /* Scan */
+  .capture-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 30px; min-height: calc(100vh - 56px); }
+  .capture-title { font-size: 22px; font-weight: bold; color: #222; margin-bottom: 8px; }
+  .capture-sub { font-size: 14px; color: #888; text-align: center; margin-bottom: 40px; line-height: 1.6; }
+  .big-btn { width: 100%; border: none; border-radius: 14px; padding: 22px; font-size: 16px; font-weight: bold; color: white; cursor: pointer; margin-bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; transition: opacity 0.2s, transform 0.1s; }
+  .big-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .big-btn-icon { font-size: 36px; }
+  .big-btn-camera { background: #4CAF50; }
+  .big-btn-gallery { background: #2196F3; }
+
+  /* Form */
+  .photo-preview { width: 100%; max-height: 240px; object-fit: contain; background: #111; display: block; }
+  .photo-placeholder { width: 100%; height: 180px; background: #1a1a2e; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #aaa; gap: 8px; }
+  .photo-placeholder span { font-size: 40px; }
+  .retake-btn { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.6); color: white; border: none; border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer; }
+  .photo-wrapper { position: relative; }
+  .ocr-box { margin: 12px; background: white; border-radius: 10px; padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .ocr-label { font-size: 12px; color: #888; margin-bottom: 6px; }
+  .ocr-text { font-size: 13px; color: #444; line-height: 1.6; white-space: pre-wrap; }
+  .form-card { margin: 12px; background: white; border-radius: 12px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .form-title { font-size: 16px; font-weight: bold; color: #333; margin-bottom: 14px; }
+  .field-label { font-size: 13px; color: #666; margin-bottom: 4px; margin-top: 12px; }
+  .field-input { width: 100%; border: 1.5px solid #e0e0e0; border-radius: 8px; padding: 10px 12px; font-size: 15px; outline: none; background: #fafafa; transition: border-color 0.2s; }
+  .field-input:focus { border-color: #4CAF50; }
+  .row-inputs { display: flex; gap: 10px; }
+  .row-inputs .field-group { flex: 1; }
+  .row-inputs .field-group:first-child { flex: 2; }
+  textarea.field-input { height: 80px; resize: none; }
+  .save-btn { width: 100%; background: #4CAF50; color: white; border: none; border-radius: 10px; padding: 14px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 20px; transition: background 0.2s; }
+  .save-btn:hover { background: #43a047; }
+
+  /* Detail */
+  .detail-photo { width: 100%; max-height: 260px; object-fit: contain; background: #111; display: block; }
+  .no-photo { width: 100%; height: 120px; background: #e8e8e8; display: flex; align-items: center; justify-content: center; color: #aaa; font-size: 15px; }
+  .detail-card { margin: 12px; background: white; border-radius: 12px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .detail-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .detail-title { font-size: 15px; font-weight: bold; color: #333; }
+  .action-btns { display: flex; gap: 8px; }
+  .edit-btn { background: #2196F3; color: white; border: none; border-radius: 6px; padding: 5px 12px; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .delete-btn { background: #e74c3c; color: white; border: none; border-radius: 6px; padding: 5px 12px; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .info-row { display: flex; padding: 9px 0; border-bottom: 1px solid #f0f0f0; }
+  .info-row:last-child { border-bottom: none; }
+  .info-label { width: 70px; color: #888; font-size: 14px; flex-shrink: 0; }
+  .info-value { flex: 1; color: #222; font-size: 14px; }
+
+  /* Spinner */
+  .spinner-overlay { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px; gap: 12px; }
+  .spinner { width: 40px; height: 40px; border: 4px solid #e0e0e0; border-top-color: #4CAF50; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner-text { color: #666; font-size: 15px; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: white; padding: 10px 20px; border-radius: 20px; font-size: 14px; z-index: 999; opacity: 0; transition: opacity 0.3s; pointer-events: none; max-width: 320px; text-align: center; }
+  .toast.show { opacity: 1; }
+
+  /* File input hidden */
+  #fileInput { display: none; }
+
+  @media (max-width: 420px) {
+    .fab { right: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header" id="appHeader">
+  <button class="header-back" id="backBtn" style="display:none" onclick="goBack()">‹</button>
+  <span class="header-title" id="headerTitle">📦  재고 관리</span>
+</div>
+
+<!-- Screen: Home -->
+<div class="screen active" id="screen-home">
+  <div class="search-bar">
+    <input class="search-input" id="searchInput" type="text" placeholder="🔍  품목명 검색..." oninput="renderList()">
+  </div>
+  <div class="export-row">
+    <button class="export-btn btn-excel" onclick="exportExcel()">📊 엑셀</button>
+    <button class="export-btn btn-pdf" onclick="exportPDF()">📄 PDF</button>
+  </div>
+  <div class="item-list" id="itemList"></div>
+  <button class="fab" onclick="goTo('screen-scan', '사진으로 추가')">+</button>
+</div>
+
+<!-- Screen: Scan (camera choice) -->
+<div class="screen" id="screen-scan">
+  <div class="capture-screen">
+    <p class="capture-title">사진으로 재고 추가</p>
+    <p class="capture-sub">상품 라벨이나 재고 목록을<br>촬영하거나 갤러리에서 선택하세요</p>
+    <button class="big-btn big-btn-camera" onclick="openCamera()">
+      <span class="big-btn-icon">📷</span>
+      카메라로 촬영
+    </button>
+    <button class="big-btn big-btn-gallery" onclick="openGallery()">
+      <span class="big-btn-icon">🖼️</span>
+      갤러리에서 선택
+    </button>
+    <input type="file" id="fileInput" accept="image/*" capture="environment" onchange="handleFileSelect(event)">
+  </div>
+</div>
+
+<!-- Screen: Form (OCR + Edit) -->
+<div class="screen" id="screen-form">
+  <div class="photo-wrapper" id="photoWrapper"></div>
+
+  <div id="ocrSection" style="display:none">
+    <div class="ocr-box">
+      <div class="ocr-label">📝 인식된 텍스트</div>
+      <div class="ocr-text" id="ocrText"></div>
+    </div>
+  </div>
+
+  <div class="form-card">
+    <div class="form-title">재고 정보 입력</div>
+
+    <div class="field-label">품목명 *</div>
+    <input class="field-input" id="f_name" type="text" placeholder="예: 사과, A4용지, 우유">
+
+    <div class="row-inputs">
+      <div class="field-group">
+        <div class="field-label">수량</div>
+        <input class="field-input" id="f_qty" type="number" placeholder="예: 10">
+      </div>
+      <div class="field-group">
+        <div class="field-label">단위</div>
+        <input class="field-input" id="f_unit" type="text" placeholder="개, kg...">
+      </div>
+    </div>
+
+    <div class="field-label">메모</div>
+    <textarea class="field-input" id="f_notes" placeholder="추가 정보를 입력하세요"></textarea>
+
+    <button class="save-btn" onclick="saveItem()">💾  저장하기</button>
+  </div>
+</div>
+
+<!-- Screen: Detail -->
+<div class="screen" id="screen-detail">
+  <div id="detailContent"></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Data Store ──────────────────────────────────────────────
+let items = JSON.parse(localStorage.getItem('inventory') || '[]');
+let currentPhotoDataUrl = null;
+let currentRawText = '';
+let editingId = null;
+let screenStack = ['screen-home'];
+
+function saveData() {
+  localStorage.setItem('inventory', JSON.stringify(items));
+}
+
+// ── Navigation ───────────────────────────────────────────────
+function goTo(screenId, title) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+  document.getElementById('headerTitle').textContent = title;
+  document.getElementById('backBtn').style.display = screenId === 'screen-home' ? 'none' : 'block';
+  screenStack.push(screenId);
+  window.scrollTo(0, 0);
+}
+
+function goBack() {
+  screenStack.pop();
+  const prev = screenStack[screenStack.length - 1] || 'screen-home';
+  const titles = {
+    'screen-home': '📦  재고 관리',
+    'screen-scan': '사진으로 추가',
+    'screen-form': '사진으로 추가',
+    'screen-detail': '재고 상세',
+  };
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(prev).classList.add('active');
+  document.getElementById('headerTitle').textContent = titles[prev];
+  document.getElementById('backBtn').style.display = prev === 'screen-home' ? 'none' : 'block';
+  if (prev === 'screen-home') renderList();
+  window.scrollTo(0, 0);
+}
+
+// ── Home ─────────────────────────────────────────────────────
+function renderList() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const filtered = items.filter(it =>
+    it.name.toLowerCase().includes(q) || (it.notes || '').toLowerCase().includes(q)
+  );
+  const el = document.getElementById('itemList');
+
+  if (filtered.length === 0) {
+    el.innerHTML = `<div class="empty-state">등록된 재고가 없습니다.<br>+ 버튼으로 추가하세요!</div>`;
+    return;
+  }
+
+  el.innerHTML = filtered.map(it => `
+    <div class="item-card" onclick="showDetail(${it.id})">
+      <div class="item-left">
+        <div class="item-name">${esc(it.name)}</div>
+        <div class="item-sub">${it.qty ? `${esc(it.qty)} ${esc(it.unit || '')}` : '수량 미입력'}${it.notes ? `  |  ${esc(it.notes.slice(0, 20))}` : ''}</div>
+        <div class="item-date">${it.date.slice(0, 10)}</div>
+      </div>
+      <div class="item-arrow">›</div>
+    </div>
+  `).join('');
+}
+
+// ── Scan ─────────────────────────────────────────────────────
+function openCamera() {
+  const input = document.getElementById('fileInput');
+  input.setAttribute('capture', 'environment');
+  input.click();
+}
+
+function openGallery() {
+  const input = document.getElementById('fileInput');
+  input.removeAttribute('capture');
+  input.click();
+}
+
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    currentPhotoDataUrl = ev.target.result;
+    e.target.value = '';
+    prepareForm();
+    goTo('screen-form', '사진으로 추가');
+    runFakeOCR(file.name);
+  };
+  reader.readAsDataURL(file);
+}
+
+function prepareForm() {
+  editingId = null;
+  currentRawText = '';
+  document.getElementById('f_name').value = '';
+  document.getElementById('f_qty').value = '';
+  document.getElementById('f_unit').value = '';
+  document.getElementById('f_notes').value = '';
+  document.getElementById('ocrSection').style.display = 'none';
+
+  const wrapper = document.getElementById('photoWrapper');
+  if (currentPhotoDataUrl) {
+    wrapper.innerHTML = `
+      <img src="${currentPhotoDataUrl}" class="detail-photo" id="formPhoto">
+      <button class="retake-btn" onclick="resetPhoto()">다시 찍기</button>
+    `;
+  } else {
+    wrapper.innerHTML = `<div class="photo-placeholder"><span>📷</span><small>사진 없음</small></div>`;
+  }
+}
+
+function resetPhoto() {
+  currentPhotoDataUrl = null;
+  goTo('screen-scan', '사진으로 추가');
+}
+
+// Simulated OCR (demo용 — 실제 앱은 OCR.space API 사용)
+function runFakeOCR(filename) {
+  const spinner = document.createElement('div');
+  spinner.className = 'spinner-overlay';
+  spinner.innerHTML = `<div class="spinner"></div><div class="spinner-text">텍스트 인식 중...</div>`;
+  document.getElementById('ocrSection').style.display = 'block';
+  document.getElementById('ocrSection').querySelector('.ocr-box').style.display = 'none';
+  document.getElementById('ocrSection').prepend(spinner);
+
+  setTimeout(() => {
+    spinner.remove();
+    document.getElementById('ocrSection').querySelector('.ocr-box').style.display = 'block';
+
+    // Sample OCR results for demo
+    const samples = [
+      { raw: '사과 후지\n수량: 30개\n원산지: 경북', name: '사과 후지', qty: '30', unit: '개' },
+      { raw: 'A4 복사용지\n500매/1박스\nDouble A', name: 'A4 복사용지', qty: '1', unit: '박스' },
+      { raw: '서울우유 1L\n수량 24개\n유통기한 2026-06', name: '서울우유 1L', qty: '24', unit: '개' },
+      { raw: '생수 500ml\n24병/박스\n삼다수', name: '생수 500ml', qty: '24', unit: '병' },
+    ];
+    const s = samples[Math.floor(Math.random() * samples.length)];
+    currentRawText = s.raw;
+    document.getElementById('ocrText').textContent = s.raw;
+    document.getElementById('f_name').value = s.name;
+    document.getElementById('f_qty').value = s.qty;
+    document.getElementById('f_unit').value = s.unit;
+
+    showToast('✅ 텍스트 인식 완료! 내용을 확인해주세요.');
+  }, 2000);
+}
+
+function saveItem() {
+  const name = document.getElementById('f_name').value.trim();
+  if (!name) { showToast('⚠️ 품목명을 입력해주세요.'); return; }
+
+  if (editingId !== null) {
+    const idx = items.findIndex(i => i.id === editingId);
+    if (idx !== -1) {
+      items[idx].name = name;
+      items[idx].qty = document.getElementById('f_qty').value;
+      items[idx].unit = document.getElementById('f_unit').value;
+      items[idx].notes = document.getElementById('f_notes').value;
+    }
+  } else {
+    items.unshift({
+      id: Date.now(),
+      name,
+      qty: document.getElementById('f_qty').value,
+      unit: document.getElementById('f_unit').value,
+      notes: document.getElementById('f_notes').value,
+      rawText: currentRawText,
+      photo: currentPhotoDataUrl,
+      date: new Date().toISOString(),
+    });
+  }
+
+  saveData();
+  showToast('💾 저장되었습니다!');
+  setTimeout(() => {
+    screenStack = ['screen-home'];
+    goTo('screen-home', '📦  재고 관리');
+    renderList();
+  }, 800);
+}
+
+// ── Detail ───────────────────────────────────────────────────
+function showDetail(id) {
+  const it = items.find(i => i.id === id);
+  if (!it) return;
+
+  const photoHtml = it.photo
+    ? `<img src="${it.photo}" class="detail-photo">`
+    : `<div class="no-photo">📷 사진 없음</div>`;
+
+  document.getElementById('detailContent').innerHTML = `
+    ${photoHtml}
+    <div class="detail-card">
+      <div class="detail-header">
+        <span class="detail-title">재고 정보</span>
+        <div class="action-btns">
+          <button class="edit-btn" onclick="editItem(${id})">✏️ 수정</button>
+          <button class="delete-btn" onclick="confirmDelete(${id})">🗑️ 삭제</button>
+        </div>
+      </div>
+      <div class="info-row"><span class="info-label">품목명</span><span class="info-value">${esc(it.name)}</span></div>
+      <div class="info-row"><span class="info-label">수량</span><span class="info-value">${it.qty ? `${esc(it.qty)} ${esc(it.unit || '')}` : '-'}</span></div>
+      <div class="info-row"><span class="info-label">메모</span><span class="info-value">${esc(it.notes || '-')}</span></div>
+      <div class="info-row"><span class="info-label">등록일</span><span class="info-value">${it.date.slice(0,10)}</span></div>
+    </div>
+    ${it.rawText ? `
+    <div class="detail-card">
+      <div class="detail-title" style="margin-bottom:8px">OCR 인식 원본</div>
+      <div style="font-size:13px;color:#666;line-height:1.7;white-space:pre-wrap">${esc(it.rawText)}</div>
+    </div>` : ''}
+  `;
+  goTo('screen-detail', '재고 상세');
+}
+
+function editItem(id) {
+  const it = items.find(i => i.id === id);
+  if (!it) return;
+  editingId = id;
+  currentPhotoDataUrl = it.photo || null;
+  currentRawText = it.rawText || '';
+  prepareForm();
+  document.getElementById('f_name').value = it.name;
+  document.getElementById('f_qty').value = it.qty || '';
+  document.getElementById('f_unit').value = it.unit || '';
+  document.getElementById('f_notes').value = it.notes || '';
+  if (it.rawText) {
+    document.getElementById('ocrSection').style.display = 'block';
+    document.getElementById('ocrText').textContent = it.rawText;
+  }
+  goTo('screen-form', '재고 수정');
+}
+
+function confirmDelete(id) {
+  const it = items.find(i => i.id === id);
+  if (!it) return;
+  if (confirm(`"${it.name}"을(를) 삭제하시겠습니까?`)) {
+    items = items.filter(i => i.id !== id);
+    saveData();
+    showToast('🗑️ 삭제되었습니다.');
+    screenStack = ['screen-home'];
+    goTo('screen-home', '📦  재고 관리');
+    renderList();
+  }
+}
+
+// ── Export ───────────────────────────────────────────────────
+function exportExcel() {
+  if (items.length === 0) { showToast('⚠️ 내보낼 항목이 없습니다.'); return; }
+  const rows = [['품목명','수량','단위','메모','등록일'],
+    ...items.map(it => [it.name, it.qty||'', it.unit||'', it.notes||'', it.date.slice(0,10)])];
+  let csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob(['﻿'+csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `재고목록_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  showToast('📊 CSV 파일로 저장됐어요! (Excel에서 열기 가능)');
+}
+
+function exportPDF() {
+  if (items.length === 0) { showToast('⚠️ 내보낼 항목이 없습니다.'); return; }
+  const rows = items.map(it => `
+    <tr>
+      <td>${esc(it.name)}</td>
+      <td>${esc(it.qty||'-')}</td>
+      <td>${esc(it.unit||'-')}</td>
+      <td>${esc(it.notes||'-')}</td>
+      <td>${it.date.slice(0,10)}</td>
+    </tr>`).join('');
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
+    <style>
+      body{font-family:Arial,sans-serif;padding:24px}
+      h1{font-size:20px;color:#333;margin-bottom:4px}
+      p{color:#888;font-size:13px;margin-bottom:16px}
+      table{width:100%;border-collapse:collapse}
+      th{background:#4CAF50;color:white;padding:8px;text-align:left;font-size:12px}
+      td{border:1px solid #ddd;padding:8px;font-size:12px}
+      tr:nth-child(even){background:#f9f9f9}
+    </style></head><body>
+    <h1>📦 재고 목록</h1>
+    <p>출력일: ${new Date().toLocaleDateString('ko-KR')} | 총 ${items.length}건</p>
+    <table><thead><tr><th>품목명</th><th>수량</th><th>단위</th><th>메모</th><th>등록일</th></tr></thead>
+    <tbody>${rows}</tbody></table></body></html>`;
+  const w = window.open('', '_blank');
+  w.document.write(html);
+  w.document.close();
+  w.print();
+}
+
+// ── Utils ────────────────────────────────────────────────────
+function esc(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Init
+renderList();
+</script>
+</body>
+</html>
